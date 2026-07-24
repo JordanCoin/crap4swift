@@ -27,22 +27,23 @@ jobs:
         with:
           fetch-depth: 0   # need history to diff against the base
 
+      # The container runs as root; the checkout is owned by another uid, so git
+      # refuses to operate ("dubious ownership"). Allow it — also needed for the
+      # git diff crap4swift runs internally for --changed.
+      - name: Trust the workspace
+        run: git config --global --add safe.directory '*'
+
       - name: Build crap4swift (this repo)
         run: |
           swift build
           echo "CRAP=$(swift build --show-bin-path)/crap4swift" >> "$GITHUB_ENV"
 
-      - name: Fetch base branch
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: git fetch --no-tags --depth=1 origin "$BASE_REF"
-
       - name: Diff-scoped risk map
         id: risk
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          "$CRAP" --spm . --changed "origin/${BASE_REF}" --format review > risk.json 2>/dev/null || true
+          "$CRAP" --spm . --changed "$BASE_SHA" --format review > risk.json 2>/dev/null || true
           {
             echo 'body<<EOF'
             echo '### crap4swift — changed-function risk'
@@ -74,9 +75,9 @@ jobs:
 
       - name: Gate
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          "$CRAP" --spm . --changed "origin/${BASE_REF}" >/dev/null 2>&1 || code=$?
+          "$CRAP" --spm . --changed "$BASE_SHA" >/dev/null 2>&1 || code=$?
           if [ "${code:-0}" -eq 2 ]; then
             echo "::warning::A changed function is over the CRAP threshold."
             exit 1
