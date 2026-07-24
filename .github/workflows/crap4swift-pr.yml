@@ -33,6 +33,17 @@ jobs:
       - name: Trust the workspace
         run: git config --global --add safe.directory '*'
 
+      # Optional: gives the risk map SwiftLint violations too. crap4swift degrades
+      # gracefully without it, so a download hiccup only skips lint (never fails CI).
+      - name: Install SwiftLint
+        continue-on-error: true
+        run: |
+          apt-get update -qq && apt-get install -y -qq unzip curl
+          curl -sSL https://github.com/realm/SwiftLint/releases/download/0.65.0/swiftlint_linux_amd64.zip -o /tmp/sl.zip
+          unzip -q -o /tmp/sl.zip swiftlint -d /usr/local/bin
+          chmod +x /usr/local/bin/swiftlint
+          swiftlint version
+
       - name: Build crap4swift (this repo)
         run: |
           swift build
