@@ -1,8 +1,15 @@
 name: crap4swift PR review
 
-# Runs on every PR: builds a diff-scoped CRAP + SwiftLint risk map for the changed
-# functions, posts it as a sticky PR comment, and fails the check if a changed
-# function is over threshold. Linux runner (works for SPM / server-side Swift).
+# Dogfood workflow: on every PR to this repo, build crap4swift, run it against its own
+# changed functions (CRAP + SwiftLint), post a sticky risk-map comment, and fail the
+# check if a changed function is over threshold. Linux runner.
+#
+# To use crap4swift in ANOTHER Swift package, copy this file and replace the "Build
+# crap4swift (this repo)" step with one that fetches the tool, e.g.:
+#     git clone --depth 1 https://github.com/JordanCoin/crap4swift /tmp/crap4swift
+#     swift build -c release --package-path /tmp/crap4swift
+#     echo "CRAP=/tmp/crap4swift/.build/release/crap4swift" >> "$GITHUB_ENV"
+# then point `--spm` at your package.
 
 on:
   pull_request:
@@ -20,14 +27,15 @@ jobs:
         with:
           fetch-depth: 0   # need history to diff against the base
 
-      - name: Build crap4swift
-        env:
-          # Point this at wherever crap4swift is published (your fork or a release).
-          CRAP4SWIFT_REPO: https://github.com/OWNER/crap4swift
+      - name: Build crap4swift (this repo)
         run: |
-          git clone --depth 1 "$CRAP4SWIFT_REPO" /tmp/crap4swift
-          swift build -c release --package-path /tmp/crap4swift
-          echo "CRAP=/tmp/crap4swift/.build/release/crap4swift" >> "$GITHUB_ENV"
+          swift build
+          echo "CRAP=$(swift build --show-bin-path)/crap4swift" >> "$GITHUB_ENV"
+
+      - name: Fetch base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_REF"
 
       - name: Diff-scoped risk map
         id: risk
@@ -35,7 +43,6 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           "$CRAP" --spm . --changed "origin/${BASE_REF}" --format review > risk.json 2>/dev/null || true
-          echo "gate=$?" >> "$GITHUB_OUTPUT"
           {
             echo 'body<<EOF'
             echo '### crap4swift — changed-function risk'
@@ -47,12 +54,14 @@ jobs:
 
       - name: Post PR comment
         uses: actions/github-script@v7
+        env:
+          BODY: ${{ steps.risk.outputs.body }}
         with:
           script: |
             const body = process.env.BODY;
+            const marker = '<!-- crap4swift -->';
             const {data: comments} = await github.rest.issues.listComments(
               {owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number});
-            const marker = '<!-- crap4swift -->';
             const existing = comments.find(c => c.body.includes(marker));
             const full = marker + "\n" + body;
             if (existing) {
@@ -62,12 +71,13 @@ jobs:
               await github.rest.issues.createComment(
                 {owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: full});
             }
-        env:
-          BODY: ${{ steps.risk.outputs.body }}
 
       - name: Gate
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          "$CRAP" --spm . --changed "origin/${BASE_REF}" >/dev/null 2>&1
-          if [ $? -eq 2 ]; then echo "A changed function is over the CRAP threshold."; exit 1; fi
+          "$CRAP" --spm . --changed "origin/${BASE_REF}" >/dev/null 2>&1 || code=$?
+          if [ "${code:-0}" -eq 2 ]; then
+            echo "::warning::A changed function is over the CRAP threshold."
+            exit 1
+          fi
