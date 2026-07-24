@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#
+# crap4swift pre-push gate. Runs the diff-scoped CRAP gate before a push reaches the
+# remote (every PR requires a push first, so this is the native "before PR" trigger).
+#
+# Install:  git config core.hooksPath .githooks
+# Env:      CRAP_BASE   base branch to diff against   (default: origin/main)
+#           CRAP_BLOCK  "1" to block the push on gate  (default: 0 = warn only)
+#
+set -uo pipefail
+
+BASE="${CRAP_BASE:-origin/main}"
+CRAP="${CRAP4SWIFT:-crap4swift}"
+
+command -v "$CRAP" >/dev/null 2>&1 || { echo "crap4swift: not installed — skipping gate" >&2; exit 0; }
+git rev-parse --verify "$BASE" >/dev/null 2>&1 || { echo "crap4swift: base '$BASE' not found — skipping gate" >&2; exit 0; }
+
+echo "crap4swift: gating changed functions vs ${BASE}…" >&2
+"$CRAP" --spm . --changed "$BASE" >&2
+GATE=$?
+
+if [ "$GATE" -eq 2 ]; then
+  if [ "${CRAP_BLOCK:-0}" = "1" ]; then
+    echo "crap4swift: ✗ a changed function is over the CRAP threshold — push blocked (set CRAP_BLOCK=0 to warn only)." >&2
+    exit 1
+  fi
+  echo "crap4swift: ⚠ a changed function is over the CRAP threshold (warning only)." >&2
+fi
+exit 0

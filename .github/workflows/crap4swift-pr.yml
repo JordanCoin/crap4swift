@@ -1,0 +1,73 @@
+name: crap4swift PR review
+
+# Runs on every PR: builds a diff-scoped CRAP + SwiftLint risk map for the changed
+# functions, posts it as a sticky PR comment, and fails the check if a changed
+# function is over threshold. Linux runner (works for SPM / server-side Swift).
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  crap-review:
+    runs-on: ubuntu-latest
+    container: swift:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # need history to diff against the base
+
+      - name: Build crap4swift
+        env:
+          # Point this at wherever crap4swift is published (your fork or a release).
+          CRAP4SWIFT_REPO: https://github.com/OWNER/crap4swift
+        run: |
+          git clone --depth 1 "$CRAP4SWIFT_REPO" /tmp/crap4swift
+          swift build -c release --package-path /tmp/crap4swift
+          echo "CRAP=/tmp/crap4swift/.build/release/crap4swift" >> "$GITHUB_ENV"
+
+      - name: Diff-scoped risk map
+        id: risk
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          "$CRAP" --spm . --changed "origin/${BASE_REF}" --format review > risk.json 2>/dev/null || true
+          echo "gate=$?" >> "$GITHUB_OUTPUT"
+          {
+            echo 'body<<EOF'
+            echo '### crap4swift — changed-function risk'
+            echo '```json'
+            cat risk.json
+            echo '```'
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Post PR comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = process.env.BODY;
+            const {data: comments} = await github.rest.issues.listComments(
+              {owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number});
+            const marker = '<!-- crap4swift -->';
+            const existing = comments.find(c => c.body.includes(marker));
+            const full = marker + "\n" + body;
+            if (existing) {
+              await github.rest.issues.updateComment(
+                {owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body: full});
+            } else {
+              await github.rest.issues.createComment(
+                {owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: full});
+            }
+        env:
+          BODY: ${{ steps.risk.outputs.body }}
+
+      - name: Gate
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          "$CRAP" --spm . --changed "origin/${BASE_REF}" >/dev/null 2>&1
+          if [ $? -eq 2 ]; then echo "A changed function is over the CRAP threshold."; exit 1; fi
