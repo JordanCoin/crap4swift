@@ -10,9 +10,10 @@ public enum Xcodebuild {
         isWorkspace: Bool,
         scheme: String,
         destination: String,
-        resultPath: String
+        resultPath: String,
+        onlyTesting: [String] = []
     ) -> [String] {
-        [
+        var args = [
             "test",
             isWorkspace ? "-workspace" : "-project", project,
             "-scheme", scheme,
@@ -20,5 +21,8 @@ public enum Xcodebuild {
             "-resultBundlePath", resultPath,
             "-enableCodeCoverage", "YES",
         ]
+        // Scope which test targets run (e.g. skip slow UI tests).
+        for target in onlyTesting { args += ["-only-testing:\(target)"] }
+        return args
     }
 }

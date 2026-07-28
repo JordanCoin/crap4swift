@@ -13,7 +13,8 @@ enum XcodebuildRunner {
         project: String,
         isWorkspace: Bool,
         scheme: String,
-        destination: String
+        destination: String,
+        onlyTesting: [String]
     ) throws -> Coverage {
         let resultPath = FileManager.default.temporaryDirectory
             .appendingPathComponent("crap4swift-\(UUID().uuidString).xcresult").path
@@ -21,7 +22,7 @@ enum XcodebuildRunner {
         FileHandle.standardError.write(Data("crap4swift: running `xcodebuild test` (\(scheme)) — this builds the app…\n".utf8))
         let args = Xcodebuild.testArgs(
             project: project, isWorkspace: isWorkspace, scheme: scheme,
-            destination: destination, resultPath: resultPath
+            destination: destination, resultPath: resultPath, onlyTesting: onlyTesting
         )
         // Ignore exit status: test failures still yield coverage. A build failure
         // shows up as a missing .xcresult below.

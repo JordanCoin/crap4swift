@@ -63,7 +63,9 @@ human|json|review|sarif|html`, `--changed <base>`, `--baseline <file>`,
 
 ```sh
 # iOS app — crap4swift runs xcodebuild test on a simulator itself
-crap4swift --xcodeproj MyApp.xcodeproj --scheme MyApp
+crap4swift --xcodeproj MyApp.xcodeproj --scheme MyApp \
+  --destination 'platform=iOS Simulator,name=iPhone 17' \
+  --only-testing MyAppTests    # optional: skip slow UI tests
 
 # SARIF for GitHub Code Scanning (inline annotations on changed lines)
 crap4swift --spm . --changed main --format sarif > crap4swift.sarif

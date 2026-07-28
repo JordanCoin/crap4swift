@@ -17,6 +17,17 @@ struct XcodebuildTests {
         #expect(contiguous(args, ["-enableCodeCoverage", "YES"]))
     }
 
+    @Test("appends -only-testing for each scoped target")
+    func onlyTesting() {
+        let args = Xcodebuild.testArgs(
+            project: "App.xcodeproj", isWorkspace: false, scheme: "App",
+            destination: Xcodebuild.defaultDestination, resultPath: "/tmp/r.xcresult",
+            onlyTesting: ["AppTests", "CoreTests"]
+        )
+        #expect(args.contains("-only-testing:AppTests"))
+        #expect(args.contains("-only-testing:CoreTests"))
+    }
+
     @Test("uses -workspace when isWorkspace is true")
     func workspaceArgs() {
         let args = Xcodebuild.testArgs(

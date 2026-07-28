@@ -61,6 +61,7 @@ struct CLI {
         var xcworkspace: String?
         var scheme: String?
         var destination = Xcodebuild.defaultDestination
+        var onlyTesting: [String] = []
         var changedBase: String?
         var baselineFile: String?
         var failRegression = false
@@ -98,6 +99,7 @@ struct CLI {
             case "--xcworkspace": xcworkspace = value(arg)
             case "--scheme": scheme = value(arg)
             case "--destination": destination = value(arg)
+            case "--only-testing": onlyTesting.append(value(arg))
             case "--changed": changedBase = value(arg)
             case "--baseline": baselineFile = value(arg)
             case "--fail-regression": failRegression = true
@@ -112,7 +114,8 @@ struct CLI {
 
         let coverage = loadCoverage(
             spmDir: spmDir, llvmJSON: llvmJSON, xccovJSON: xccovJSON, xcresult: xcresult,
-            xcodeproj: xcodeproj, xcworkspace: xcworkspace, scheme: scheme, destination: destination
+            xcodeproj: xcodeproj, xcworkspace: xcworkspace, scheme: scheme, destination: destination,
+            onlyTesting: onlyTesting
         )
         let sourceFiles = paths
             .flatMap { swiftFiles(under: $0, excludes: excludes) }
@@ -179,7 +182,8 @@ struct CLI {
 
     static func loadCoverage(
         spmDir: String?, llvmJSON: String?, xccovJSON: String?, xcresult: String?,
-        xcodeproj: String?, xcworkspace: String?, scheme: String?, destination: String
+        xcodeproj: String?, xcworkspace: String?, scheme: String?, destination: String,
+        onlyTesting: [String]
     ) -> Coverage {
         let provided = [spmDir, llvmJSON, xccovJSON, xcresult, xcodeproj, xcworkspace].compactMap { $0 }
         guard provided.count == 1 else {
@@ -192,7 +196,8 @@ struct CLI {
             if let project = xcodeproj ?? xcworkspace {
                 guard let scheme else { fail("--xcodeproj/--xcworkspace requires --scheme") }
                 return try XcodebuildRunner.generateCoverage(
-                    project: project, isWorkspace: xcworkspace != nil, scheme: scheme, destination: destination
+                    project: project, isWorkspace: xcworkspace != nil, scheme: scheme,
+                    destination: destination, onlyTesting: onlyTesting
                 )
             }
             if let path = llvmJSON {
