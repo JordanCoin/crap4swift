@@ -55,8 +55,26 @@ crap4swift --path MyApp --xcresult path/to/Result.xcresult --threshold 30
 ```
 
 Options: `--path` (repeatable), `--threshold N`, `--strict`, `--missing
-pessimistic|optimistic|skip`, `--exclude <substr>`, `--format human|json|review`,
-`--changed <base>`.
+pessimistic|optimistic|skip`, `--exclude <substr>`, `--format
+human|json|review|sarif|html`, `--changed <base>`, `--baseline <file>`,
+`--fail-regression`.
+
+## More ways to run it
+
+```sh
+# iOS app — crap4swift runs xcodebuild test on a simulator itself
+crap4swift --xcodeproj MyApp.xcodeproj --scheme MyApp
+
+# SARIF for GitHub Code Scanning (inline annotations on changed lines)
+crap4swift --spm . --changed main --format sarif > crap4swift.sarif
+
+# Shareable HTML dashboard
+crap4swift --spm . --format html > risk.html
+
+# Regression gate: fail only if a function got worse than a saved baseline
+crap4swift --spm . --format json > baseline.json      # on main
+crap4swift --spm . --baseline baseline.json --fail-regression   # on the PR
+```
 
 ## PR review
 

@@ -17,6 +17,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  security-events: write   # upload SARIF to Code Scanning
 
 jobs:
   crap-review:
@@ -83,6 +84,19 @@ jobs:
               await github.rest.issues.createComment(
                 {owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: full});
             }
+
+      - name: SARIF for Code Scanning
+        if: always()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: '"$CRAP" --spm . --changed "$BASE_SHA" --format sarif > crap4swift.sarif 2>/dev/null || true'
+
+      - name: Upload SARIF
+        if: always()
+        continue-on-error: true   # Code Scanning may be disabled on the repo
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: crap4swift.sarif
 
       - name: Gate
         env:
