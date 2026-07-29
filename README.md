@@ -23,7 +23,8 @@ brew install JordanCoin/tap/crap4swift     # macOS, universal binary
 ```
 
 Or grab a binary from [Releases](https://github.com/JordanCoin/crap4swift/releases), or
-build from source with `swift build -c release`.
+build from source with `swift build -c release`. See the
+[CHANGELOG](CHANGELOG.md) for what's new.
 
 ## Quickstart
 
