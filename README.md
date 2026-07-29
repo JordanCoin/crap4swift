@@ -27,6 +27,15 @@ There was no CRAP tool for Swift — this fills that gap.
   ([docs/pr-review.md](docs/pr-review.md)).
 - Runs on a **Linux CI runner** for SPM / server-side Swift — no Mac required.
 
+## Install
+
+```sh
+brew install JordanCoin/tap/crap4swift          # macOS (universal binary)
+```
+
+Or grab the binary from [Releases](https://github.com/JordanCoin/crap4swift/releases),
+or build from source: `swift build -c release`.
+
 ## How it works
 
 Three parts — two language-specific halves feeding a pure core:
