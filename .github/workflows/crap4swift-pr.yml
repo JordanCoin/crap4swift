@@ -17,6 +17,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  security-events: write   # upload SARIF to Code Scanning
 
 jobs:
   crap-review:
@@ -32,6 +33,17 @@ jobs:
       # git diff crap4swift runs internally for --changed.
       - name: Trust the workspace
         run: git config --global --add safe.directory '*'
+
+      # Optional: gives the risk map SwiftLint violations too. crap4swift degrades
+      # gracefully without it, so a download hiccup only skips lint (never fails CI).
+      - name: Install SwiftLint
+        continue-on-error: true
+        run: |
+          apt-get update -qq && apt-get install -y -qq unzip curl
+          curl -sSL https://github.com/realm/SwiftLint/releases/download/0.65.0/swiftlint_linux_amd64.zip -o /tmp/sl.zip
+          unzip -q -o /tmp/sl.zip swiftlint -d /usr/local/bin
+          chmod +x /usr/local/bin/swiftlint
+          swiftlint version
 
       - name: Build crap4swift (this repo)
         run: |
@@ -72,6 +84,19 @@ jobs:
               await github.rest.issues.createComment(
                 {owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: full});
             }
+
+      - name: SARIF for Code Scanning
+        if: always()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: '"$CRAP" --spm . --changed "$BASE_SHA" --format sarif > crap4swift.sarif 2>/dev/null || true'
+
+      - name: Upload SARIF
+        if: always()
+        continue-on-error: true   # Code Scanning may be disabled on the repo
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: crap4swift.sarif
 
       - name: Gate
         env:

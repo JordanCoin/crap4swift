@@ -4,14 +4,16 @@ import CrapCore
 enum ReportFormat: String {
     case human
     case json
-    case review // agent-review JSON (CRAP + lint per changed function) — emitted in CLI
+    case review // agent-review JSON (CRAP + lint per changed function)
+    case sarif  // SARIF 2.1.0 for GitHub Code Scanning
+    case html   // self-contained dashboard
 }
 
 enum Reporter {
     static func render(_ entries: [CrapEntry], threshold: Double, format: ReportFormat) -> String {
         switch format {
-        case .human, .review: return human(entries, threshold: threshold)
         case .json: return json(entries, threshold: threshold)
+        default: return human(entries, threshold: threshold)
         }
     }
 
