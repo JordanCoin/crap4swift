@@ -5,8 +5,9 @@ public enum ReportFormat: String {
     case human
     case json
     case review // agent-review JSON (CRAP + lint per changed function)
-    case sarif  // SARIF 2.1.0 for GitHub Code Scanning
-    case html   // self-contained dashboard
+    case sarif   // SARIF 2.1.0 for GitHub Code Scanning
+    case html    // self-contained dashboard
+    case shields // shields.io endpoint badge JSON
 }
 
 /// Everything the CLI parses from argv, as plain data. Kept out of the executable
@@ -48,7 +49,7 @@ public struct Options: Equatable {
             case .missingValue(let f): return "\(f) requires a value"
             case .invalidNumber(let f): return "\(f) must be a number"
             case .invalidMissing: return "--missing must be pessimistic|optimistic|skip"
-            case .invalidFormat: return "--format must be human|json|review|sarif|html"
+            case .invalidFormat: return "--format must be human|json|review|sarif|html|shields"
             case .unknown(let a): return "unknown argument: \(a)"
             case .coverageSourceCount:
                 return "provide exactly one of --spm / --xcodeproj / --xcworkspace / --llvm-json / --xccov-json / --xcresult"

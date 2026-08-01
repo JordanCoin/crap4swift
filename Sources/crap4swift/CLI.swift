@@ -117,6 +117,8 @@ struct CLI {
             print(options.format == .html ? HtmlReport.render(report) : report.jsonString())
         case .sarif:
             print(Sarif.jsonString(entries: entries, threshold: options.threshold))
+        case .shields:
+            print(Shields.json(entries: entries, threshold: options.threshold))
         case .human, .json:
             print(Reporter.render(entries, threshold: options.threshold, format: options.format))
         }
